@@ -1,8 +1,10 @@
 import React from 'react';
 import { ArrowRight, ArrowUp, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export const CallToAction: React.FC = () => {
+  const { user } = useAuth();
   return (
     <section
       id="get-started"
@@ -33,10 +35,10 @@ export const CallToAction: React.FC = () => {
 
             <div className="flex flex-col gap-3 sm:flex-row lg:shrink-0">
               <Link
-                to="/dashboard"
+                to={user ? '/dashboard' : '/signup'}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-sage-500 px-6 py-3.5 text-sm font-semibold text-warm-white shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:bg-sage-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-300"
               >
-                Open Dashboard
+                {user ? 'Open Dashboard' : 'Get Started'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <a

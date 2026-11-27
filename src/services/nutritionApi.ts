@@ -11,42 +11,58 @@ export interface NutritionLookupResponse {
 
 export async function searchNutritionDatabase(
   foodQuery: string,
+  accessToken?: string,
   signal?: AbortSignal
 ): Promise<NutritionLookupResponse> {
   const trimmed = foodQuery.trim();
 
-  // 1. Try serverless endpoint first (supports USDA FoodData Central when configured on Vercel)
-  try {
-    const apiResponse = await fetch(
-      `/api/nutrition?q=${encodeURIComponent(trimmed)}`,
-      { signal }
-    );
-    const contentType = apiResponse.headers.get('content-type') ?? '';
+  // 1. Try authenticated serverless endpoint first (supports USDA FoodData Central when configured on Vercel)
+  if (accessToken) {
+    try {
+      const apiResponse = await fetch(
+        `/api/nutrition?q=${encodeURIComponent(trimmed)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          signal,
+        }
+      );
+      const contentType = apiResponse.headers.get('content-type') ?? '';
 
-    if (contentType.includes('application/json')) {
-      const data = (await apiResponse.json()) as Partial<NutritionLookupResponse> & {
-        error?: string;
-      };
-
-      if (apiResponse.ok && Array.isArray(data.matches)) {
-        return {
-          matches: data.matches,
-          provider: data.provider ?? 'Nutrition API',
+      if (contentType.includes('application/json')) {
+        const data = (await apiResponse.json()) as Partial<NutritionLookupResponse> & {
+          error?: string;
         };
-      }
 
-      if (apiResponse.status === 400 && data.error) {
-        throw new Error(data.error);
+        if (apiResponse.ok && Array.isArray(data.matches)) {
+          return {
+            matches: data.matches,
+            provider: data.provider ?? 'Nutrition API',
+          };
+        }
+
+        if (
+          (apiResponse.status === 400 || apiResponse.status === 401) &&
+          data.error
+        ) {
+          throw new Error(data.error);
+        }
       }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err;
+      }
+      if (
+        err instanceof Error &&
+        (err.message.includes('Query parameter') ||
+          err.message.includes('Unauthorized') ||
+          err.message.includes('Session expired'))
+      ) {
+        throw err;
+      }
+      // Fall through to direct Open Food Facts lookup when /api/nutrition is unavailable locally
     }
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw err;
-    }
-    if (err instanceof Error && err.message.includes('Query parameter')) {
-      throw err;
-    }
-    // Fall through to direct Open Food Facts lookup when /api/nutrition is unavailable locally
   }
 
   // 2. Direct Open Food Facts query (no API key required)

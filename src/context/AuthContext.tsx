@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Profile } from '../types/database';
@@ -41,42 +41,62 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const syncVersionRef = useRef(0);
+  const inFlightProfileRef = useRef<{
+    userId: string;
+    promise: Promise<Profile | null>;
+  } | null>(null);
 
-  const loadOrCreateProfile = async (authUser: User) => {
-    if (!supabase) return;
+  const loadOrCreateProfile = async (
+    authUser: User
+  ): Promise<Profile | null> => {
+    if (!supabase) return null;
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', authUser.id)
-      .maybeSingle();
-
-    if (error) {
-      return;
+    if (inFlightProfileRef.current?.userId === authUser.id) {
+      return inFlightProfileRef.current.promise;
     }
 
-    if (data) {
-      setProfile(data as Profile);
-      return;
-    }
+    const client = supabase;
+    const task = (async (): Promise<Profile | null> => {
+      const { data, error } = await client
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
 
-    const fallbackName =
-      typeof authUser.user_metadata?.full_name === 'string'
-        ? authUser.user_metadata.full_name
-        : '';
+      if (error) {
+        return null;
+      }
 
-    const { data: inserted } = await supabase
-      .from('profiles')
-      .insert({
-        id: authUser.id,
-        email: authUser.email ?? null,
-        full_name: fallbackName || null,
-      })
-      .select('*')
-      .maybeSingle();
+      if (data) {
+        return data as Profile;
+      }
 
-    if (inserted) {
-      setProfile(inserted as Profile);
+      const fallbackName =
+        typeof authUser.user_metadata?.full_name === 'string'
+          ? authUser.user_metadata.full_name
+          : '';
+
+      const { data: inserted } = await client
+        .from('profiles')
+        .insert({
+          id: authUser.id,
+          email: authUser.email ?? null,
+          full_name: fallbackName || null,
+        })
+        .select('*')
+        .maybeSingle();
+
+      return inserted ? (inserted as Profile) : null;
+    })();
+
+    inFlightProfileRef.current = { userId: authUser.id, promise: task };
+    try {
+      return await task;
+    } finally {
+      if (inFlightProfileRef.current?.promise === task) {
+        inFlightProfileRef.current = null;
+      }
     }
   };
 
@@ -89,20 +109,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     let isMounted = true;
 
-    const initSession = async () => {
-      const { data } = await client.auth.getSession();
+    const syncSession = async (nextSession: Session | null) => {
+      const currentVersion = ++syncVersionRef.current;
       if (!isMounted) return;
 
-      const currentSession = data.session;
-      setSession(currentSession);
-      setUser(currentSession?.user ?? null);
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
 
-      if (currentSession?.user) {
-        await loadOrCreateProfile(currentSession.user);
+      if (nextSession?.user) {
+        const loadedProfile = await loadOrCreateProfile(nextSession.user);
+        if (isMounted && currentVersion === syncVersionRef.current) {
+          setProfile(loadedProfile);
+        }
+      } else {
+        setProfile(null);
       }
-      if (isMounted) {
+
+      if (isMounted && currentVersion === syncVersionRef.current) {
         setLoading(false);
       }
+    };
+
+    const initSession = async () => {
+      const { data } = await client.auth.getSession();
+      await syncSession(data.session);
     };
 
     void initSession();
@@ -110,19 +140,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const {
       data: { subscription },
     } = client.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-
-      if (nextSession?.user) {
-        void loadOrCreateProfile(nextSession.user);
-      } else {
-        setProfile(null);
-      }
-      setLoading(false);
+      void syncSession(nextSession);
     });
 
     return () => {
       isMounted = false;
+      syncVersionRef.current += 1;
       subscription.unsubscribe();
     };
   }, []);
@@ -183,22 +206,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const signOut = async (): Promise<{ error: string | null }> => {
+    syncVersionRef.current += 1;
     if (!supabase) {
+      inFlightProfileRef.current = null;
       setSession(null);
       setUser(null);
       setProfile(null);
       return { error: null };
     }
 
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      return { error: error.message };
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        await supabase.auth.signOut({ scope: 'local' });
+        return { error: error.message };
+      }
+      return { error: null };
+    } finally {
+      inFlightProfileRef.current = null;
+      setSession(null);
+      setUser(null);
+      setProfile(null);
     }
-
-    setSession(null);
-    setUser(null);
-    setProfile(null);
-    return { error: null };
   };
 
   const updateProfile = async (
@@ -230,8 +259,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const refreshProfile = async () => {
+    const currentVersion = syncVersionRef.current;
     if (user) {
-      await loadOrCreateProfile(user);
+      const loadedProfile = await loadOrCreateProfile(user);
+      if (currentVersion === syncVersionRef.current) {
+        setProfile(loadedProfile);
+      }
     }
   };
 

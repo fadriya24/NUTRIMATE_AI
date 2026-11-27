@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState } from '../../components/dashboard/EmptyState';
+import { useAuth } from '../../context/AuthContext';
 import { useNutritionData } from '../../context/NutritionDataContext';
 import { searchNutritionDatabase } from '../../services/nutritionApi';
 import type { MealCategory } from '../../types/database';
@@ -37,6 +38,7 @@ function formatEstimate(value: number | null, unit: string): string {
 }
 
 export const NutritionCalculatorPage: React.FC = () => {
+  const { session } = useAuth();
   const { addFoodHistory } = useNutritionData();
 
   const [foodQuery, setFoodQuery] = useState('');
@@ -130,7 +132,11 @@ export const NutritionCalculatorPage: React.FC = () => {
     abortRef.current = controller;
 
     try {
-      const result = await searchNutritionDatabase(foodQuery, controller.signal);
+      const result = await searchNutritionDatabase(
+        foodQuery,
+        session?.access_token,
+        controller.signal
+      );
       setMatches(result.matches);
       setSelectedMatchId(result.matches[0]?.id ?? null);
       setProviderName(result.provider);

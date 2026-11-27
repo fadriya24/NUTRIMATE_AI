@@ -3,6 +3,7 @@ import type {
   RawOpenFoodFactsProduct,
 } from '../src/utils/nutritionCalculator';
 import { normalizeOpenFoodFactsProducts } from '../src/utils/nutritionCalculator';
+import { verifySupabaseBearerToken } from './_auth';
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -10,6 +11,7 @@ declare const process: {
 
 interface VercelRequestLike {
   method?: string;
+  headers?: Record<string, string | string[] | undefined>;
   query?: Record<string, string | string[] | undefined>;
 }
 
@@ -60,6 +62,12 @@ export default async function handler(
 ): Promise<void> {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
+    return;
+  }
+
+  const auth = await verifySupabaseBearerToken(req.headers?.authorization);
+  if (!auth.ok) {
+    res.status(auth.status).json({ error: auth.error });
     return;
   }
 

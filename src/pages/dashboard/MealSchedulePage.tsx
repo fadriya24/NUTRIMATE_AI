@@ -1229,9 +1229,11 @@ export const MealSchedulePage: React.FC = () => {
                   )}
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
+                      setActionError(null);
+                      setActionSuccess(null);
                       const slot = normalizeSlotForDisplay(meal.meal_type);
-                      void addMealSchedule({
+                      const { error } = await addMealSchedule({
                         meal_type: slot,
                         meal_name: meal.name,
                         scheduled_date: selectedDate,
@@ -1239,6 +1241,13 @@ export const MealSchedulePage: React.FC = () => {
                         notes: meal.description ?? undefined,
                         meal_id: meal.id,
                       });
+                      if (error) {
+                        setActionError(error);
+                        return;
+                      }
+                      setActionSuccess(
+                        `Scheduled "${meal.name}" for ${slot} on ${selectedDate}.`
+                      );
                     }}
                     className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-sage-700 hover:underline"
                   >
@@ -1248,7 +1257,18 @@ export const MealSchedulePage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => void removeMeal(meal.id)}
+                  onClick={async () => {
+                    setActionError(null);
+                    setActionSuccess(null);
+                    const { error } = await removeMeal(meal.id);
+                    if (error) {
+                      setActionError(error);
+                      return;
+                    }
+                    setActionSuccess(
+                      `Deleted "${meal.name}" from your saved meals library.`
+                    );
+                  }}
                   aria-label={`Delete saved meal ${meal.name}`}
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-warm-border text-charcoal-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                 >

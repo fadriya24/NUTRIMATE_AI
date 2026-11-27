@@ -78,6 +78,9 @@ export const IngredientsPage: React.FC = () => {
     null
   );
   const [attachScannedPhoto, setAttachScannedPhoto] = useState(false);
+  const [uploadedScanPhotoPath, setUploadedScanPhotoPath] = useState<
+    string | null
+  >(null);
 
   const scanAbortRef = useRef<AbortController | null>(null);
 
@@ -243,6 +246,7 @@ export const IngredientsPage: React.FC = () => {
     setHasScanned(false);
     setSuggestions([]);
     setScanDisclaimer(null);
+    setUploadedScanPhotoPath(null);
     if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
     setScanFile(file);
     setScanPreviewUrl(URL.createObjectURL(file));
@@ -322,8 +326,10 @@ export const IngredientsPage: React.FC = () => {
 
     setSavingSuggestionId(suggestion.id);
 
-    let uploadedPhotoPath: string | null = null;
-    if (attachScannedPhoto && scanFile) {
+    let uploadedPhotoPath: string | null = attachScannedPhoto
+      ? uploadedScanPhotoPath
+      : null;
+    if (attachScannedPhoto && scanFile && !uploadedPhotoPath) {
       const uploadResult = await uploadIngredientPhoto(scanFile);
       if (uploadResult.error) {
         setActionError(uploadResult.error);
@@ -331,6 +337,7 @@ export const IngredientsPage: React.FC = () => {
         return;
       }
       uploadedPhotoPath = uploadResult.photoPath;
+      setUploadedScanPhotoPath(uploadedPhotoPath);
     }
 
     const { error } = await addIngredient({

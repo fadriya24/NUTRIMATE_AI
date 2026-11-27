@@ -50,7 +50,7 @@ export const RecipeRequestSchema = z.object({
     .min(1, 'Select or enter at least one available ingredient.')
     .max(30, 'Maximum 30 ingredients per request.'),
   mealType: z
-    .enum(['Any', 'Breakfast', 'Lunch', 'Dinner', 'Snack'])
+    .enum(['Any', 'Breakfast', 'Lunch', 'Evening Snack', 'Dinner', 'Snack'])
     .default('Any'),
   cuisineFocus: z
     .enum(['Tamil & South Indian', 'South Indian', 'Indian Home Cooking'])

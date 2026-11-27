@@ -484,6 +484,21 @@ export const NutritionDataProvider: React.FC<{ children: React.ReactNode }> = ({
     return { error: null };
   };
 
+  const ensureSignedPhotoUrl = useCallback(async (photoPath: string) => {
+    if (!supabase || !photoPath) return;
+
+    const { data: signedData } = await supabase.storage
+      .from(INGREDIENT_PHOTOS_BUCKET)
+      .createSignedUrl(photoPath, 3600);
+
+    if (signedData?.signedUrl) {
+      setIngredientPhotoUrls((prev) => ({
+        ...prev,
+        [photoPath]: signedData.signedUrl,
+      }));
+    }
+  }, []);
+
   const addIngredient = async (input: IngredientCreateInput) => {
     if (!supabase || !user) return { error: 'You must be signed in.' };
 
@@ -498,10 +513,9 @@ export const NutritionDataProvider: React.FC<{ children: React.ReactNode }> = ({
       return { error: insertError ?? 'Failed to add ingredient.' };
     }
 
-    const updated = [data, ...ingredients];
-    setIngredients(updated);
-    if (data.photo_path && !ingredientPhotoUrls[data.photo_path]) {
-      void resolveSignedPhotoUrls(updated);
+    setIngredients((prev) => [data, ...prev]);
+    if (data.photo_path) {
+      void ensureSignedPhotoUrl(data.photo_path);
     }
     return { error: null };
   };
@@ -524,12 +538,9 @@ export const NutritionDataProvider: React.FC<{ children: React.ReactNode }> = ({
       return { error: updateError ?? 'Failed to update ingredient.' };
     }
 
-    const updatedList = ingredients.map((item) =>
-      item.id === id ? data : item
-    );
-    setIngredients(updatedList);
-    if (data.photo_path && !ingredientPhotoUrls[data.photo_path]) {
-      void resolveSignedPhotoUrls(updatedList);
+    setIngredients((prev) => prev.map((item) => (item.id === id ? data : item)));
+    if (data.photo_path) {
+      void ensureSignedPhotoUrl(data.photo_path);
     }
     return { error: null };
   };

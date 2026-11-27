@@ -7,8 +7,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export const Hero: React.FC = () => {
+  const { user } = useAuth();
   return (
     <section
       id="top"
@@ -45,10 +47,10 @@ export const Hero: React.FC = () => {
 
           <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
             <Link
-              to="/dashboard"
+              to={user ? '/dashboard' : '/signup'}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-sage-600 px-7 py-3.5 text-base font-semibold text-warm-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:bg-sage-700 hover:shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 focus-visible:ring-offset-2"
             >
-              Get Started
+              {user ? 'Open Dashboard' : 'Get Started'}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
 

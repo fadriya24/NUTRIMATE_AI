@@ -150,8 +150,7 @@ export const RecipesPage: React.FC = () => {
     );
   };
 
-  const handleGenerateRecipes = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const runRecipeGeneration = async () => {
     setGenerateError(null);
     setActionError(null);
     setActionSuccess(null);
@@ -196,6 +195,11 @@ export const RecipesPage: React.FC = () => {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleGenerateRecipes = (event: React.FormEvent) => {
+    event.preventDefault();
+    void runRecipeGeneration();
   };
 
   const handleSaveGeneratedRecipe = async (recipe: GeneratedRecipe) => {
@@ -544,8 +548,8 @@ export const RecipesPage: React.FC = () => {
               <option value="Any">Any</option>
               <option value="Breakfast">Breakfast</option>
               <option value="Lunch">Lunch</option>
+              <option value="Evening Snack">Evening Snack</option>
               <option value="Dinner">Dinner</option>
-              <option value="Snack">Snack</option>
             </select>
           </div>
 
@@ -626,7 +630,7 @@ export const RecipesPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => void handleGenerateRecipes({ preventDefault: () => {} } as React.FormEvent)}
+            onClick={() => void runRecipeGeneration()}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-red-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
